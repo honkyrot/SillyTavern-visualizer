@@ -1,0 +1,2718 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SillyTavern Visualizer — Interactive Analytics</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+  <style>
+    :root {
+      --bg: #110c0e;
+      --bg-elev: #181114;
+      --surface: #1f161a;
+      --surface-2: #2a1d22;
+      --surface-hover: #36252c;
+      --border: #473038;
+      --text: #f7f0f2;
+      --text-soft: #d4c2c7;
+      --muted: #a68f96;
+      --accent: #e0314b;
+      --accent-soft: rgba(224, 49, 75, 0.18);
+      --user: #38bdf8;
+      --user-soft: rgba(56, 189, 248, 0.16);
+      --bot: #ef4444;
+      --bot-soft: rgba(239, 68, 68, 0.16);
+      --group: #a78bfa;
+      --pink: #2dd4bf;
+      --danger: #fb7185;
+      --success: #4ade80;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+      --radius: 14px;
+      --radius-sm: 9px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    [data-theme="light"] {
+      --bg: #fbf7f7;
+      --bg-elev: #ffffff;
+      --surface: #ffffff;
+      --surface-2: #f6eeee;
+      --surface-hover: #efe2e4;
+      --border: #e0cbcf;
+      --text: #1c1215;
+      --text-soft: #4d383e;
+      --muted: #6b5058;
+      --accent: #c81e3a;
+      --accent-soft: rgba(200, 30, 58, 0.12);
+      --user: #0284c7;
+      --user-soft: rgba(2, 132, 199, 0.12);
+      --bot: #dc2626;
+      --bot-soft: rgba(220, 38, 38, 0.12);
+      --group: #6d28d9;
+      --pink: #0f766e;
+      --shadow: 0 8px 24px rgba(45, 15, 22, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #b91c1c, #f43f5e);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #fff;
+      font-size: 16px;
+      letter-spacing: -0.5px;
+      box-shadow: 0 4px 14px rgba(224, 49, 75, 0.4);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+    .brand-meta {
+      font-size: 12px;
+      color: var(--text-soft);
+      margin-top: 2px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-soft);
+    }
+    .badge-live {
+      border-color: rgba(34, 197, 94, 0.4);
+      background: rgba(34, 197, 94, 0.12);
+      color: var(--success);
+    }
+    .badge-live::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+    .btn:hover { background: var(--surface-hover); border-color: var(--accent); }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { background: color-mix(in srgb, var(--accent) 88%, #fff); }
+
+    /* Navigation Tabs */
+    .nav-wrap {
+      background: var(--bg-elev);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      overflow-x: auto;
+    }
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      max-width: 1560px;
+      margin: 0 auto;
+    }
+    .nav-tab {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 2.5px solid transparent;
+      color: var(--text-soft);
+      padding: 12px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .nav-tab:hover { color: var(--text); }
+    .nav-tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+    .nav-count {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--text-soft);
+      font-weight: 600;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 22px 24px 60px;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .kpi-card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); transform: translateY(-1px); }
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--kpi-color, var(--accent));
+      opacity: 0.85;
+    }
+    .kpi-label {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-soft);
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 800;
+      margin: 6px 0 4px;
+      letter-spacing: -0.6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    /* Chart Cards & Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    .grid-3-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 1080px) {
+      .grid-2, .grid-3-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+    .grid-2 .card, .grid-3-2 .card { margin-bottom: 0; }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+    .card-subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .seg {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-soft);
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .seg button:hover { color: var(--text); }
+    .seg button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    select, input[type="text"], input[type="search"] {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-family: var(--font);
+      outline: none;
+    }
+    select:focus, input:focus { border-color: var(--accent); }
+
+    label.toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-soft);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 5px 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .chart-box {
+      width: 100%;
+      min-height: 360px;
+    }
+    .chart-box-tall { min-height: 480px; }
+    .chart-box-sm { min-height: 290px; }
+
+    /* Tables */
+    .table-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .table-toolbar input[type="search"] {
+      flex: 1 1 240px;
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    thead th {
+      background: var(--surface-2);
+      color: var(--text-soft);
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      user-select: none;
+    }
+    thead th.sortable { cursor: pointer; }
+    thead th.sortable:hover { color: var(--text); }
+    thead th.num, tbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tbody tr {
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+      transition: background 0.12s;
+    }
+    tbody tr.clickable { cursor: pointer; }
+    tbody tr:hover { background: var(--surface-hover); }
+    tbody td {
+      padding: 9px 12px;
+      vertical-align: middle;
+    }
+
+    /* Avatar + Name Cell */
+    .char-cell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 210px;
+      max-width: 340px;
+    }
+    .avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .avatar-mono {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    .char-name {
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 250px;
+    }
+    .char-sub {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 250px;
+      margin-top: 2px;
+    }
+
+    .tag-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      background: var(--surface-2);
+      color: var(--text-soft);
+      border: 1px solid var(--border);
+      margin: 2px 3px 2px 0;
+      cursor: pointer;
+    }
+    .tag-pill:hover { border-color: var(--accent); color: var(--text); }
+    .spec-pill {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .fav-star { color: #fbbf24; margin-right: 4px; }
+
+    .pagination {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+      font-size: 12.5px;
+      color: var(--text-soft);
+    }
+
+    /* Ratio Bar */
+    .split-bar {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+      display: flex;
+    }
+    .split-user { background: var(--user); height: 100%; }
+    .split-bot { background: var(--bot); height: 100%; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(5, 8, 15, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 1020px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+      padding: 24px;
+    }
+    .modal-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .modal-hero {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .modal-avatar {
+      width: 82px;
+      height: 82px;
+      border-radius: 14px;
+      object-fit: cover;
+      border: 2px solid var(--border);
+      flex-shrink: 0;
+    }
+    .modal-avatar-mono {
+      width: 82px;
+      height: 82px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-size: 30px;
+      font-weight: 800;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .modal-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .mini-stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .mini-stat .k { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .mini-stat .v { font-size: 17px; font-weight: 800; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .mini-stat .s { font-size: 11px; color: var(--text-soft); margin-top: 2px; }
+
+    /* Loading & Offline Banners */
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: var(--bg);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+    .loading-overlay.active { display: flex; }
+    .spinner {
+      width: 42px;
+      height: 42px;
+      border: 4px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .banner-warn {
+      display: none;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+    .hint-note {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div id="loadingOverlay" class="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loadingText" style="font-weight: 600; color: var(--text-soft);">Loading SillyTavern analytics...</div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">ST</div>
+      <div>
+        <h1>SillyTavern Visualizer</h1>
+        <div class="brand-meta">
+          <span id="metaProfile">Profile: —</span>
+          <span id="metaDates">Span: —</span>
+          <span id="metaScanned">Scanned: —</span>
+        </div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="modeBadge" class="badge">Snapshot</span>
+      <button id="btnRefresh" class="btn btn-primary" style="display:none;" title="Rescan SillyTavern directory live">↻ Refresh Data</button>
+      <button id="btnExportHtml" class="btn" style="display:none;" title="Download a standalone one-and-done HTML snapshot">⬇ Export Static HTML</button>
+      <button id="btnExportJson" class="btn" title="Download aggregated analytics as JSON">{ } JSON</button>
+      <button id="btnTheme" class="btn" title="Toggle Dark / Light theme">☀ Light</button>
+    </div>
+  </header>
+
+  <nav class="nav-wrap">
+    <div class="nav-tabs" id="navTabs">
+      <button class="nav-tab active" data-tab="overview">Overview &amp; Bytes/Chars</button>
+      <button class="nav-tab" data-tab="timelines">Timelines</button>
+      <button class="nav-tab" data-tab="heatmaps">Activity Heatmaps</button>
+      <button class="nav-tab" data-tab="metadata">Cards &amp; Metadata</button>
+      <button class="nav-tab" data-tab="social">Groups &amp; Personas <span class="nav-count" id="navSocialCount">0</span></button>
+      <button class="nav-tab" data-tab="explorer">Character Explorer <span class="nav-count" id="navCharCount">0</span></button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div id="plotlyWarn" class="banner-warn">
+      Plotly.js could not be loaded from CDN (you may be offline). KPI cards, tables, and Character Explorer still work, and charts will render once online.
+    </div>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="tab-pane active">
+      <div id="kpiGrid" class="kpi-grid"></div>
+
+      <div class="grid-3-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">User vs. Character Volume</h2>
+              <div class="card-subtitle">Comparing User messages against Character/Bot replies across every scale</div>
+            </div>
+            <div class="controls">
+              <div class="seg" id="uvcModeSeg">
+                <button class="active" data-val="share">Share %</button>
+                <button data-val="raw">Raw Counts</button>
+              </div>
+            </div>
+          </div>
+          <div id="chartUserVsChar" class="chart-box chart-box-sm"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">User vs. Character Split</h2>
+              <div class="card-subtitle">Proportional breakdown by chosen metric</div>
+            </div>
+            <div class="controls">
+              <select id="uvcDonutMetric">
+                <option value="bytes" selected>Bytes (UTF-8)</option>
+                <option value="chars">Text Characters</option>
+                <option value="msgs">Messages</option>
+                <option value="words">Words</option>
+              </select>
+            </div>
+          </div>
+          <div id="chartUserVsCharDonut" class="chart-box chart-box-sm"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Top Characters by Bytes, Chars &amp; Messages</h2>
+            <div class="card-subtitle">Click any bar to open that character's full drill-down breakdown</div>
+          </div>
+          <div class="controls">
+            <select id="topCharMetric">
+              <option value="bytes" selected>Text Bytes (UTF-8)</option>
+              <option value="chars">Text Characters</option>
+              <option value="msgs">Messages</option>
+              <option value="words">Words</option>
+              <option value="disk">Chat File Bytes (Disk)</option>
+              <option value="swipes">Swipes / Regens</option>
+              <option value="def_chars">Card Definition Chars</option>
+              <option value="png_bytes">Card PNG Size (Bytes)</option>
+            </select>
+            <select id="topCharN">
+              <option value="15">Top 15</option>
+              <option value="25" selected>Top 25</option>
+              <option value="40">Top 40</option>
+            </select>
+            <label class="toggle-pill">
+              <input type="checkbox" id="topCharUserReplied" checked />
+              User Replied Only
+            </label>
+          </div>
+        </div>
+        <div id="chartTopChars" class="chart-box chart-box-tall"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Character Engagement Map (Messages vs. Bytes / Chars)</h2>
+            <div class="card-subtitle">Bubble size = chat sessions · Color = User writing share % · Click any bubble to inspect</div>
+          </div>
+          <div class="controls">
+            <div class="seg" id="scatterMetricSeg">
+              <button class="active" data-val="bytes">Bytes</button>
+              <button data-val="chars">Chars</button>
+              <button data-val="disk">Disk Size</button>
+            </div>
+            <label class="toggle-pill">
+              <input type="checkbox" id="scatterLog" checked />
+              Log Scale
+            </label>
+          </div>
+        </div>
+        <div id="chartScatter" class="chart-box"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TIMELINES -->
+    <section id="tab-timelines" class="tab-pane">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Chats &amp; Volume Timeline</h2>
+            <div class="card-subtitle">Interactive date timeline with range slider — zoom into any era or drag the slider below</div>
+          </div>
+          <div class="controls">
+            <div class="seg" id="tlGranSeg">
+              <button data-val="daily">Daily</button>
+              <button data-val="weekly">Weekly</button>
+              <button class="active" data-val="monthly">Monthly</button>
+            </div>
+            <select id="tlMetricSel">
+              <option value="bytes" selected>Bytes (UTF-8)</option>
+              <option value="chars">Text Characters</option>
+              <option value="msgs">Messages</option>
+              <option value="words">Words</option>
+              <option value="swipes">Swipes / Regens</option>
+              <option value="chats_started">Chats Started</option>
+            </select>
+            <label class="toggle-pill">
+              <input type="checkbox" id="tlCumToggle" checked />
+              Cumulative Line
+            </label>
+          </div>
+        </div>
+        <div id="chartActivityTimeline" class="chart-box chart-box-tall"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Character Cards Added Timeline</h2>
+            <div class="card-subtitle" id="cardsTimelineSub">Based on embedded card create_date (fallback: file timestamp)</div>
+          </div>
+          <div class="controls">
+            <div class="seg" id="cardsGranSeg">
+              <button data-val="daily">Daily</button>
+              <button data-val="weekly">Weekly</button>
+              <button class="active" data-val="monthly">Monthly</button>
+            </div>
+          </div>
+        </div>
+        <div id="chartCardsTimeline" class="chart-box"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Solo vs. Group Chats Over Time</h2>
+            <div class="card-subtitle">Monthly comparison of solo character chats vs. multi-character group chats</div>
+          </div>
+          <div class="controls">
+            <select id="soloGroupMetric">
+              <option value="bytes" selected>Bytes (UTF-8)</option>
+              <option value="chars">Text Characters</option>
+              <option value="msgs">Messages</option>
+            </select>
+          </div>
+        </div>
+        <div id="chartSoloVsGroup" class="chart-box chart-box-sm"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HEATMAPS -->
+    <section id="tab-heatmaps" class="tab-pane">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Calendar Activity Heatmap</h2>
+            <div class="card-subtitle">Daily intensity across the entire year (GitHub-style calendar view)</div>
+          </div>
+          <div class="controls">
+            <select id="calYearSel"></select>
+            <select id="calMetricSel">
+              <option value="msgs" selected>Messages</option>
+              <option value="chars">Text Characters</option>
+              <option value="bytes">Bytes (UTF-8)</option>
+              <option value="cards">Cards Added</option>
+              <option value="chats">Chats Started</option>
+            </select>
+          </div>
+        </div>
+        <div id="chartCalendarHeatmap" class="chart-box chart-box-sm"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Day-of-Week × Hour-of-Day Rhythm</h2>
+            <div class="card-subtitle">When you chat most across the week (local SillyTavern timestamps)</div>
+          </div>
+          <div class="controls">
+            <div class="seg" id="whWhoSeg">
+              <button class="active" data-val="all">All</button>
+              <button data-val="user">User Only</button>
+              <button data-val="bot">Character Only</button>
+            </div>
+            <select id="whMetricSel">
+              <option value="msgs" selected>Messages</option>
+              <option value="chars">Text Characters</option>
+              <option value="bytes">Bytes (UTF-8)</option>
+            </select>
+          </div>
+        </div>
+        <div id="chartWeekdayHour" class="chart-box"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Activity by Hour of Day</h2>
+              <div class="card-subtitle">Stacked User vs. Character totals across 00:00–23:00</div>
+            </div>
+          </div>
+          <div id="chartHourlyBar" class="chart-box chart-box-sm"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Activity by Day of Week</h2>
+              <div class="card-subtitle">Stacked User vs. Character totals Monday–Sunday</div>
+            </div>
+          </div>
+          <div id="chartWeekdayBar" class="chart-box chart-box-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CARDS & METADATA -->
+    <section id="tab-metadata" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Collection Coverage</h2>
+              <div class="card-subtitle">User replied vs. opened greeting only vs. never opened</div>
+            </div>
+          </div>
+          <div id="chartCollectionCoverage" class="chart-box chart-box-sm"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Card Spec Versions &amp; Embedded Lorebooks</h2>
+              <div class="card-subtitle">PNG V1/V2/V3 metadata distribution and character books</div>
+            </div>
+          </div>
+          <div id="chartSpecsLore" class="chart-box chart-box-sm"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Top Tags</h2>
+              <div class="card-subtitle">Merged PNG + SillyTavern tags · Click any bar to filter Character Explorer</div>
+            </div>
+            <div class="controls">
+              <div class="seg" id="tagsSortSeg">
+                <button class="active" data-val="cards">By Cards</button>
+                <button data-val="msgs">By Messages</button>
+              </div>
+            </div>
+          </div>
+          <div id="chartTopTags" class="chart-box chart-box-tall"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Top Creators</h2>
+              <div class="card-subtitle">Most collected card authors · Click any bar to filter Character Explorer</div>
+            </div>
+            <div class="controls">
+              <div class="seg" id="creatorsSortSeg">
+                <button class="active" data-val="cards">By Cards</button>
+                <button data-val="msgs">By Messages</button>
+                <button data-val="bytes">By Bytes</button>
+              </div>
+            </div>
+          </div>
+          <div id="chartTopCreators" class="chart-box chart-box-tall"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Card Definition Text Breakdown</h2>
+              <div class="card-subtitle">Total text characters stored inside PNG metadata fields</div>
+            </div>
+          </div>
+          <div id="chartDefFields" class="chart-box chart-box-sm"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Card Size Distribution</h2>
+              <div class="card-subtitle">Distribution across all PNG character cards</div>
+            </div>
+            <div class="controls">
+              <div class="seg" id="cardSizeHistSeg">
+                <button class="active" data-val="png">PNG File Size (MB)</button>
+                <button data-val="def">Definition Chars</button>
+              </div>
+            </div>
+          </div>
+          <div id="chartCardSizeHist" class="chart-box chart-box-sm"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Standalone World Info / Lorebooks</h2>
+            <div class="card-subtitle" id="worldsSubtitle">Top world info JSON files by entry count and size</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>World / Lorebook Name</th>
+                <th class="num">Entries</th>
+                <th class="num">Content Chars</th>
+                <th class="num">Disk Size</th>
+              </tr>
+            </thead>
+            <tbody id="worldsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: GROUPS & PERSONAS -->
+    <section id="tab-social" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">User Personas Breakdown</h2>
+              <div class="card-subtitle">Messages, chars, and bytes sent under each persona / user name</div>
+            </div>
+            <div class="controls">
+              <select id="personaMetricSel">
+                <option value="bytes" selected>Bytes (UTF-8)</option>
+                <option value="chars">Text Characters</option>
+                <option value="msgs">Messages</option>
+                <option value="unique_chars">Unique Characters</option>
+              </select>
+            </div>
+          </div>
+          <div id="chartPersonas" class="chart-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Persona Usage Timeline</h2>
+              <div class="card-subtitle">Monthly messages by top personas over time</div>
+            </div>
+          </div>
+          <div id="chartPersonaTimeline" class="chart-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">All User Personas</h2>
+            <div class="card-subtitle">Includes personas defined in settings.json plus historical user names found in chats</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Persona</th>
+                <th>Status</th>
+                <th class="num">Messages</th>
+                <th class="num">Text Chars</th>
+                <th class="num">Bytes (UTF-8)</th>
+                <th class="num">Words</th>
+                <th class="num">Avg Chars/Msg</th>
+                <th class="num">Unique Chars</th>
+                <th class="num">Active Span</th>
+              </tr>
+            </thead>
+            <tbody id="personasTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Group Chats Breakdown</h2>
+            <div class="card-subtitle">Multi-character group chats volume and top participants</div>
+          </div>
+          <div class="controls">
+            <select id="groupMetricSel">
+              <option value="bytes" selected>Bytes (UTF-8)</option>
+              <option value="chars">Text Characters</option>
+              <option value="msgs">Messages</option>
+              <option value="disk_bytes">Disk Size</option>
+            </select>
+          </div>
+        </div>
+        <div id="chartGroups" class="chart-box"></div>
+        <div class="table-wrap" style="margin-top: 16px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Group Name</th>
+                <th class="num">Chats</th>
+                <th class="num">Messages</th>
+                <th class="num">Text Chars</th>
+                <th class="num">Bytes (UTF-8)</th>
+                <th class="num">Disk Size</th>
+                <th>Top Speakers</th>
+                <th class="num">Last Chat</th>
+              </tr>
+            </thead>
+            <tbody id="groupsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: CHARACTER EXPLORER -->
+    <section id="tab-explorer" class="tab-pane">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Character Explorer &amp; Leaderboard</h2>
+            <div class="card-subtitle">Search, filter, and sort every character card and chat archive · Click any row for full drill-down</div>
+          </div>
+          <div class="controls">
+            <span id="explorerCount" class="badge">0 characters</span>
+          </div>
+        </div>
+
+        <div class="table-toolbar">
+          <input type="search" id="expSearch" placeholder="Search by character name, creator, tag, or filename..." />
+          <select id="expStatus">
+            <option value="all">All Characters</option>
+            <option value="user_replied">User Replied (≥ 1 user msg)</option>
+            <option value="has_msgs">Has Any Messages</option>
+            <option value="greeting_only">Greeting Only</option>
+            <option value="never_opened">Never Opened</option>
+            <option value="fav">Favorites Only</option>
+            <option value="lore">Has Embedded Lorebook</option>
+            <option value="archived">Archived (No Card PNG)</option>
+          </select>
+          <select id="expTag">
+            <option value="">All Tags</option>
+          </select>
+          <select id="expCreator">
+            <option value="">All Creators</option>
+          </select>
+          <button id="expReset" class="btn">Reset</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="sortable" data-sort="n">Character</th>
+                <th class="sortable num" data-sort="ch">Chats</th>
+                <th class="sortable num" data-sort="mt">Messages</th>
+                <th class="sortable num" data-sort="ct">Text Chars</th>
+                <th class="sortable num" data-sort="bt">Bytes (UTF-8)</th>
+                <th class="sortable num" data-sort="dk">Chat Disk</th>
+                <th class="sortable num" data-sort="sw">Swipes</th>
+                <th class="sortable num" data-sort="dc">Card Chars</th>
+                <th class="sortable num" data-sort="pb">PNG Size</th>
+                <th class="sortable num" data-sort="ad">Added</th>
+                <th class="sortable num" data-sort="lc">Last Chat</th>
+              </tr>
+            </thead>
+            <tbody id="explorerTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <div id="expPageInfo">Showing 0–0 of 0</div>
+          <div class="controls">
+            <select id="expPageSize">
+              <option value="50" selected>50 / page</option>
+              <option value="100">100 / page</option>
+              <option value="250">250 / page</option>
+            </select>
+            <button id="expPrev" class="btn">← Prev</button>
+            <button id="expNext" class="btn">Next →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CHARACTER DRILL-DOWN MODAL -->
+  <div id="charModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-top">
+        <div class="modal-hero">
+          <div id="modalAvatarWrap"></div>
+          <div>
+            <h2 id="modalTitle" style="margin:0; font-size:20px;"></h2>
+            <div id="modalSubtitle" style="font-size:12.5px; color:var(--text-soft); margin-top:4px;"></div>
+            <div id="modalTags" style="margin-top:8px;"></div>
+          </div>
+        </div>
+        <button id="modalClose" class="btn">✕ Close</button>
+      </div>
+
+      <div id="modalStats" class="modal-stats"></div>
+
+      <div style="margin-bottom: 18px;">
+        <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-soft); margin-bottom:6px;">
+          <span id="modalSplitUser">User: —</span>
+          <span id="modalSplitBot">Character: —</span>
+        </div>
+        <div class="split-bar">
+          <div id="modalSplitUserBar" class="split-user" style="width:50%"></div>
+          <div id="modalSplitBotBar" class="split-bot" style="width:50%"></div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: 18px;">
+        <div class="card" style="padding:14px;">
+          <h3 class="card-title" style="font-size:13.5px; margin-bottom:8px;">Activity Timeline (Monthly)</h3>
+          <div id="modalTimelineChart" style="height:240px;"></div>
+        </div>
+        <div class="card" style="padding:14px;">
+          <h3 class="card-title" style="font-size:13.5px; margin-bottom:8px;">Card Definition Chars Breakdown</h3>
+          <div id="modalDefChart" style="height:240px;"></div>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="card-title" style="font-size:14px; margin-bottom:8px;">Chat Sessions (<span id="modalSessCount">0</span>)</h3>
+        <div class="table-wrap" style="max-height:260px; overflow-y:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Session File</th>
+                <th>Persona</th>
+                <th class="num">Started</th>
+                <th class="num">Last Msg</th>
+                <th class="num">Msgs (U/B)</th>
+                <th class="num">Text Chars</th>
+                <th class="num">Bytes (UTF-8)</th>
+                <th class="num">Disk Size</th>
+              </tr>
+            </thead>
+            <tbody id="modalSessionsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Injected by builder.py for standalone static mode or live server mode
+    window.__ST_DATA__ = /*__ST_DATA_PLACEHOLDER__*/null;
+    window.__ST_MODE__ = "__ST_MODE_PLACEHOLDER__";
+
+    (function () {
+      "use strict";
+
+      let DATA = null;
+      let CHAR_MAP = new Map();
+      const MODE = window.__ST_MODE__ || "static";
+      let ACTIVE_TAB = "overview";
+      const RENDERED_TABS = new Set();
+
+      // Explorer table state
+      const EXP = {
+        search: "",
+        status: "all",
+        tag: "",
+        creator: "",
+        sortKey: "bt",
+        sortDir: -1,
+        page: 1,
+        pageSize: 50,
+        filtered: [],
+      };
+
+      // --- Formatting & Helpers ---
+      function escHtml(s) {
+        if (s === null || s === undefined) return "";
+        return String(s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function fmtNum(n) {
+        return (Number(n) || 0).toLocaleString("en-US");
+      }
+
+      function fmtCompact(n) {
+        const v = Number(n) || 0;
+        if (Math.abs(v) >= 1e9) return (v / 1e9).toFixed(2) + "B";
+        if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(2) + "M";
+        if (Math.abs(v) >= 1e4) return (v / 1e3).toFixed(1) + "K";
+        return v.toLocaleString("en-US");
+      }
+
+      function fmtBytes(b) {
+        let v = Number(b) || 0;
+        const units = ["B", "KB", "MB", "GB", "TB"];
+        let u = 0;
+        while (v >= 1024 && u < units.length - 1) { v /= 1024; u++; }
+        return u === 0 ? `${Math.round(v)} B` : `${v.toFixed(2)} ${units[u]}`;
+      }
+
+      function hashColor(str) {
+        let h = 0;
+        for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+        const h1 = h % 360;
+        const h2 = (h1 + 38) % 360;
+        return `linear-gradient(135deg, hsl(${h1}, 62%, 48%), hsl(${h2}, 68%, 36%))`;
+      }
+
+      function initials(name) {
+        const parts = (name || "?").trim().split(/\s+/).filter(Boolean);
+        if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+        return (name || "?").slice(0, 2).toUpperCase();
+      }
+
+      window.__stImgFallback = function (img) {
+        const div = document.createElement("div");
+        div.className = img.dataset.fallbackClass || "avatar-mono";
+        div.style.background = img.dataset.bg || "var(--accent)";
+        if (img.dataset.size) {
+          div.style.width = img.dataset.size;
+          div.style.height = img.dataset.size;
+          div.style.fontSize = "12px";
+        }
+        div.textContent = img.dataset.init || "?";
+        img.replaceWith(div);
+      };
+
+      function avatarHtml(c, large) {
+        const clsImg = large ? "modal-avatar" : "avatar";
+        const clsMono = large ? "modal-avatar-mono" : "avatar-mono";
+        const bg = hashColor(c.n || c.k);
+        const initTxt = initials(c.n || c.k);
+        if (MODE === "live" && c.f) {
+          const url = "/api/avatar/" + encodeURIComponent(c.f);
+          return `<img class="${clsImg}" src="${url}" loading="lazy" alt="${escHtml(c.n)}" data-fallback-class="${clsMono}" data-bg="${escHtml(bg)}" data-init="${escHtml(initTxt)}" onerror="window.__stImgFallback(this)" />`;
+        }
+        return `<div class="${clsMono}" style="background:${bg}">${escHtml(initTxt)}</div>`;
+      }
+
+      function personaAvatarHtml(p) {
+        const bg = hashColor(p.name);
+        const initTxt = initials(p.name);
+        if (MODE === "live" && p.avatar) {
+          const url = "/api/persona-avatar/" + encodeURIComponent(p.avatar);
+          return `<img class="avatar" style="width:32px;height:32px;" src="${url}" loading="lazy" alt="${escHtml(p.name)}" data-fallback-class="avatar-mono" data-bg="${escHtml(bg)}" data-init="${escHtml(initTxt)}" data-size="32px" onerror="window.__stImgFallback(this)" />`;
+        }
+        return `<div class="avatar-mono" style="width:32px;height:32px;font-size:12px;background:${bg}">${escHtml(initTxt)}</div>`;
+      }
+
+      function themeColors() {
+        const light = document.documentElement.getAttribute("data-theme") === "light";
+        return {
+          text: light ? "#1c1215" : "#f7f0f2",
+          soft: light ? "#4d383e" : "#d4c2c7",
+          grid: light ? "#eddde0" : "#332229",
+          hoverBg: light ? "#ffffff" : "#1f161a",
+          hoverBorder: light ? "#d9b4bc" : "#5e3c47",
+          accent: light ? "#c81e3a" : "#e0314b",
+          user: light ? "#0284c7" : "#38bdf8",
+          bot: light ? "#dc2626" : "#ef4444",
+          group: light ? "#6d28d9" : "#a78bfa",
+          pink: light ? "#0f766e" : "#2dd4bf",
+          scatterScale: light
+            ? [[0, "#c81e3a"], [0.5, "#cbd5e1"], [1, "#0284c7"]]
+            : [[0, "#ef4444"], [0.5, "#94a3b8"], [1, "#38bdf8"]],
+          heatScale: light
+            ? [[0, "#f5efef"], [0.001, "#fecdd3"], [0.3, "#fb7185"], [0.65, "#be123c"], [1, "#4c0519"]]
+            : [[0, "#1f161a"], [0.001, "#5c1625"], [0.3, "#b91c3a"], [0.65, "#f43f5e"], [1, "#fde68a"]],
+        };
+      }
+
+      function baseLayout(extra) {
+        const tc = themeColors();
+        return Object.assign({
+          paper_bgcolor: "rgba(0,0,0,0)",
+          plot_bgcolor: "rgba(0,0,0,0)",
+          font: { family: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif', color: tc.text, size: 12 },
+          margin: { l: 58, r: 24, t: 18, b: 44 },
+          hoverlabel: { bgcolor: tc.hoverBg, bordercolor: tc.hoverBorder, font: { color: tc.text, size: 12 } },
+          legend: { orientation: "h", yanchor: "bottom", y: 1.02, xanchor: "right", x: 1, font: { size: 11.5 } },
+          xaxis: { gridcolor: tc.grid, zerolinecolor: tc.grid, tickfont: { color: tc.soft } },
+          yaxis: { gridcolor: tc.grid, zerolinecolor: tc.grid, tickfont: { color: tc.soft } },
+        }, extra || {});
+      }
+
+      const PLOT_CFG = {
+        responsive: true,
+        displaylogo: false,
+        modeBarButtonsToRemove: ["lasso2d", "select2d"],
+      };
+
+      function plotChart(elId, traces, layout) {
+        if (typeof Plotly === "undefined") {
+          document.getElementById("plotlyWarn").style.display = "block";
+          return null;
+        }
+        const el = document.getElementById(elId);
+        if (!el) return null;
+        Plotly.react(el, traces, layout, PLOT_CFG);
+        return el;
+      }
+
+      function getSegVal(segId) {
+        const active = document.querySelector(`#${segId} button.active`);
+        return active ? active.dataset.val : "";
+      }
+
+      // --- Bucket Aggregation for Timelines (daily / weekly / monthly) ---
+      function bucketKey(dateStr, gran) {
+        if (gran === "daily") return dateStr;
+        if (gran === "monthly") return dateStr.slice(0, 7);
+        // ISO week Monday date
+        const d = new Date(dateStr + "T00:00:00");
+        const day = (d.getDay() + 6) % 7; // Mon=0..Sun=6
+        d.setDate(d.getDate() - day);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${dd}`;
+      }
+
+      function aggregateTimeline(gran) {
+        const tl = DATA.timeline;
+        const map = new Map();
+        for (let i = 0; i < tl.dates.length; i++) {
+          const k = bucketKey(tl.dates[i], gran);
+          let b = map.get(k);
+          if (!b) {
+            b = {
+              date: k,
+              u_msgs: 0, b_msgs: 0, g_msgs: 0,
+              u_chars: 0, b_chars: 0, g_chars: 0,
+              u_bytes: 0, b_bytes: 0, g_bytes: 0,
+              words: 0, swipes: 0, cards_added: 0,
+              solo_started: 0, group_started: 0,
+            };
+            map.set(k, b);
+          }
+          b.u_msgs += tl.u_msgs[i];
+          b.b_msgs += tl.b_msgs[i];
+          b.g_msgs += tl.g_msgs[i];
+          b.u_chars += tl.u_chars[i];
+          b.b_chars += tl.b_chars[i];
+          b.g_chars += tl.g_chars[i];
+          b.u_bytes += tl.u_bytes[i];
+          b.b_bytes += tl.b_bytes[i];
+          b.g_bytes += tl.g_bytes[i];
+          b.words += tl.words[i];
+          b.swipes += tl.swipes[i];
+          b.cards_added += tl.cards_added[i];
+          b.solo_started += tl.solo_started[i];
+          b.group_started += tl.group_started[i];
+        }
+        return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
+      }
+
+      // --- Header & KPIs ---
+      function renderHeaderAndKpis() {
+        const m = DATA.meta;
+        const ov = DATA.overview;
+        document.getElementById("metaProfile").textContent = `User: ${m.user_handle}`;
+        document.getElementById("metaDates").textContent = `Span: ${ov.first_date || "—"} → ${ov.last_date || "—"} (${fmtNum(ov.active_days)} active days)`;
+        document.getElementById("metaScanned").textContent = `Scanned: ${m.scanned_at} (${m.scan_duration_sec}s)`;
+        document.getElementById("navCharCount").textContent = fmtNum(ov.total_entities);
+        document.getElementById("navSocialCount").textContent = fmtNum(DATA.groups.length + DATA.personas.length);
+
+        const badge = document.getElementById("modeBadge");
+        if (MODE === "live") {
+          badge.className = "badge badge-live";
+          badge.textContent = "Live Server";
+          document.getElementById("btnRefresh").style.display = "inline-flex";
+          document.getElementById("btnExportHtml").style.display = "inline-flex";
+        } else {
+          badge.className = "badge";
+          badge.textContent = "Standalone HTML";
+        }
+
+        const userPct = ov.total_chars ? ((ov.user_chars / ov.total_chars) * 100).toFixed(1) : "0";
+        const botPct = ov.total_chars ? ((ov.bot_chars / ov.total_chars) * 100).toFixed(1) : "0";
+
+        const kpis = [
+          {
+            label: "Character Cards",
+            value: fmtNum(ov.total_cards),
+            sub: `${fmtNum(ov.user_chatted_cards)} chatted · ${fmtNum(ov.archived_chat_chars)} archived · ${fmtBytes(ov.cards_png_bytes)} PNGs`,
+            color: "var(--accent)",
+          },
+          {
+            label: "Total Chats",
+            value: fmtNum(ov.total_chats),
+            sub: `${fmtNum(ov.solo_chats)} solo · ${fmtNum(ov.group_chats)} group (${ov.groups_count} groups)`,
+            color: "var(--group)",
+          },
+          {
+            label: "Total Messages",
+            value: fmtNum(ov.total_msgs),
+            sub: `User: ${fmtNum(ov.user_msgs)} · Character: ${fmtNum(ov.bot_msgs)}`,
+            color: "var(--bot)",
+          },
+          {
+            label: "Total Text Chars",
+            value: fmtCompact(ov.total_chars),
+            sub: `User ${userPct}% (${fmtCompact(ov.user_chars)}) · Char ${botPct}% (${fmtCompact(ov.bot_chars)})`,
+            color: "var(--user)",
+          },
+          {
+            label: "Total Text Bytes (UTF-8)",
+            value: fmtBytes(ov.total_bytes),
+            sub: `Chat files on disk: ${fmtBytes(ov.total_chat_disk_bytes)}`,
+            color: "var(--user)",
+          },
+          {
+            label: "Words & Est. Tokens",
+            value: fmtCompact(ov.total_words),
+            sub: `~${fmtCompact(ov.est_tokens)} est. tokens · Avg User ${ov.avg_user_chars} / Bot ${ov.avg_bot_chars} chars`,
+            color: "var(--pink)",
+          },
+          {
+            label: "Swipes / Regenerations",
+            value: fmtNum(ov.total_swipes),
+            sub: `${fmtCompact(ov.swipes_chars)} alt chars (${fmtBytes(ov.swipes_bytes)})`,
+            color: "var(--group)",
+          },
+          {
+            label: "Personas & Lorebooks",
+            value: `${ov.personas_total} / ${ov.worlds_count}`,
+            sub: `${ov.personas_defined} defined personas · ${ov.cards_with_lore} cards w/ lore (${fmtNum(ov.embedded_lore_entries)} entries)`,
+            color: "#eab308",
+          },
+        ];
+
+        document.getElementById("kpiGrid").innerHTML = kpis.map(k => `
+          <div class="kpi-card" style="--kpi-color:${k.color}">
+            <div class="kpi-label">${escHtml(k.label)}</div>
+            <div class="kpi-value">${escHtml(k.value)}</div>
+            <div class="kpi-sub">${escHtml(k.sub)}</div>
+          </div>
+        `).join("");
+      }
+
+      // --- TAB 1: OVERVIEW CHARTS ---
+      function renderOverviewCharts() {
+        renderUserVsChar();
+        renderUserVsCharDonut();
+        renderTopChars();
+        renderEngagementScatter();
+      }
+
+      function renderUserVsChar() {
+        const ov = DATA.overview;
+        const tc = themeColors();
+        const mode = getSegVal("uvcModeSeg");
+        const labels = ["Messages", "Text Chars", "UTF-8 Bytes", "Words", "Avg Chars / Msg"];
+        const uRaw = [ov.user_msgs, ov.user_chars, ov.user_bytes, ov.user_words, ov.avg_user_chars];
+        const bRaw = [ov.bot_msgs, ov.bot_chars, ov.bot_bytes, ov.bot_words, ov.avg_bot_chars];
+
+        let uY = uRaw, bY = bRaw, yTitle = "Count", barmode = "group";
+        if (mode === "share") {
+          uY = uRaw.map((u, i) => (u + bRaw[i]) ? +((u / (u + bRaw[i])) * 100).toFixed(1) : 0);
+          bY = bRaw.map((b, i) => (uRaw[i] + b) ? +((b / (uRaw[i] + b)) * 100).toFixed(1) : 0);
+          yTitle = "Share (%)";
+          barmode = "stack";
+        }
+
+        const traces = [
+          {
+            name: "User",
+            type: "bar",
+            x: labels,
+            y: uY,
+            customdata: uRaw.map(fmtNum),
+            marker: { color: tc.user, line: { width: 0 } },
+            hovertemplate: "<b>User — %{x}</b><br>" + (mode === "share" ? "%{y}% (%{customdata})" : "%{customdata}") + "<extra></extra>",
+          },
+          {
+            name: "Character / Bot",
+            type: "bar",
+            x: labels,
+            y: bY,
+            customdata: bRaw.map(fmtNum),
+            marker: { color: tc.bot, line: { width: 0 } },
+            hovertemplate: "<b>Character — %{x}</b><br>" + (mode === "share" ? "%{y}% (%{customdata})" : "%{customdata}") + "<extra></extra>",
+          },
+        ];
+
+        plotChart("chartUserVsChar", traces, baseLayout({
+          barmode,
+          yaxis: Object.assign({ title: yTitle, gridcolor: tc.grid, tickfont: { color: tc.soft } }, mode === "share" ? { range: [0, 100] } : { type: "log" }),
+          margin: { l: 60, r: 16, t: 30, b: 40 },
+        }));
+      }
+
+      function renderUserVsCharDonut() {
+        const ov = DATA.overview;
+        const tc = themeColors();
+        const metric = document.getElementById("uvcDonutMetric").value;
+        const pairs = {
+          bytes: [ov.user_bytes, ov.bot_bytes, fmtBytes(ov.total_bytes)],
+          chars: [ov.user_chars, ov.bot_chars, fmtCompact(ov.total_chars)],
+          msgs: [ov.user_msgs, ov.bot_msgs, fmtCompact(ov.total_msgs)],
+          words: [ov.user_words, ov.bot_words, fmtCompact(ov.user_words + ov.bot_words)],
+        };
+        const [uVal, bVal, centerTxt] = pairs[metric] || pairs.bytes;
+
+        plotChart("chartUserVsCharDonut", [{
+          type: "pie",
+          hole: 0.58,
+          labels: ["User", "Character / Bot"],
+          values: [uVal, bVal],
+          marker: { colors: [tc.user, tc.bot] },
+          textinfo: "label+percent",
+          insidetextfont: { color: "#ffffff", size: 12 },
+          outsidetextfont: { color: tc.text, size: 12 },
+          hovertemplate: "<b>%{label}</b><br>%{value:,.0f} (%{percent})<extra></extra>",
+        }], baseLayout({
+          showlegend: false,
+          margin: { l: 16, r: 16, t: 16, b: 16 },
+          annotations: [{
+            text: `<b>${centerTxt}</b>`,
+            x: 0.5, y: 0.5, showarrow: false,
+            font: { size: 16, color: tc.text },
+          }],
+        }));
+      }
+
+      function renderTopChars() {
+        const tc = themeColors();
+        const metric = document.getElementById("topCharMetric").value;
+        const topN = Number(document.getElementById("topCharN").value) || 25;
+        const userOnly = document.getElementById("topCharUserReplied").checked;
+
+        let list = DATA.characters;
+        if (userOnly && metric !== "def_chars" && metric !== "png_bytes") {
+          list = list.filter(c => c.mu > 0);
+        }
+
+        const keyMap = {
+          bytes: c => c.bt,
+          chars: c => c.ct,
+          msgs: c => c.mt,
+          words: c => c.wt,
+          disk: c => c.dk,
+          swipes: c => c.sw,
+          def_chars: c => c.dc,
+          png_bytes: c => c.pb,
+        };
+        const getter = keyMap[metric] || keyMap.bytes;
+        const top = [...list].sort((a, b) => getter(b) - getter(a)).slice(0, topN).reverse();
+
+        const labels = top.map(c => c.n.length > 28 ? c.n.slice(0, 27) + "…" : c.n);
+        const keys = top.map(c => c.k);
+        let traces = [];
+        let barmode = "stack";
+
+        if (metric === "bytes" || metric === "chars" || metric === "msgs" || metric === "words") {
+          const uField = { bytes: "bu", chars: "cu", msgs: "mu", words: "wu" }[metric];
+          const bField = { bytes: "bb", chars: "cb", msgs: "mb", words: "wb" }[metric];
+          traces = [
+            {
+              name: "User",
+              type: "bar",
+              orientation: "h",
+              y: labels,
+              x: top.map(c => c[uField]),
+              customdata: keys,
+              marker: { color: tc.user },
+              hovertemplate: "<b>%{y}</b><br>User: %{x:,.0f}<extra></extra>",
+            },
+            {
+              name: "Character",
+              type: "bar",
+              orientation: "h",
+              y: labels,
+              x: top.map(c => c[bField]),
+              customdata: keys,
+              marker: { color: tc.bot },
+              hovertemplate: "<b>%{y}</b><br>Character: %{x:,.0f}<extra></extra>",
+            },
+          ];
+        } else {
+          barmode = "group";
+          traces = [{
+            name: metric,
+            type: "bar",
+            orientation: "h",
+            y: labels,
+            x: top.map(getter),
+            customdata: keys,
+            marker: { color: tc.accent },
+            hovertemplate: "<b>%{y}</b><br>%{x:,.0f}<extra></extra>",
+          }];
+        }
+
+        const height = Math.max(420, top.length * 22 + 80);
+        const el = plotChart("chartTopChars", traces, baseLayout({
+          height,
+          barmode,
+          margin: { l: 195, r: 24, t: 30, b: 44 },
+          yaxis: { automargin: true, gridcolor: tc.grid, tickfont: { color: tc.soft, size: 11.5 } },
+          xaxis: { title: document.getElementById("topCharMetric").selectedOptions[0].text, gridcolor: tc.grid, tickfont: { color: tc.soft } },
+        }));
+        if (el && !el.__stClickBound) {
+          el.__stClickBound = true;
+          el.on("plotly_click", ev => {
+            const k = ev.points && ev.points[0] && ev.points[0].customdata;
+            if (k) openCharModal(k);
+          });
+        }
+      }
+
+      function renderEngagementScatter() {
+        const tc = themeColors();
+        const metric = getSegVal("scatterMetricSeg");
+        const isLog = document.getElementById("scatterLog").checked;
+        const active = DATA.characters.filter(c => c.mu > 0 && c.mt > 1);
+        const yField = { bytes: "bt", chars: "ct", disk: "dk" }[metric] || "bt";
+        const yLabel = { bytes: "Total Bytes (UTF-8)", chars: "Total Text Chars", disk: "Chat Disk Bytes" }[metric];
+
+        const el = plotChart("chartScatter", [{
+          type: "scatter",
+          mode: "markers",
+          x: active.map(c => c.mt),
+          y: active.map(c => c[yField]),
+          text: active.map(c => c.n),
+          customdata: active.map(c => [c.k, c.ch, c.sw, c.ct ? ((c.cu / c.ct) * 100).toFixed(1) : "0"]),
+          marker: {
+            size: active.map(c => Math.min(34, Math.max(7, 5 + Math.sqrt(c.ch) * 4))),
+            color: active.map(c => c.ct ? (c.cu / c.ct) * 100 : 0),
+            colorscale: tc.scatterScale,
+            colorbar: { title: "User %", thickness: 12, tickfont: { color: tc.soft } },
+            opacity: 0.82,
+            line: { width: 1, color: "rgba(255,255,255,0.25)" },
+          },
+          hovertemplate:
+            "<b>%{text}</b><br>" +
+            "Messages: %{x:,.0f}<br>" +
+            yLabel + ": %{y:,.0f}<br>" +
+            "Chats: %{customdata[1]} · Swipes: %{customdata[2]} · User share: %{customdata[3]}%<extra></extra>",
+        }], baseLayout({
+          showlegend: false,
+          xaxis: { title: "Total Messages", type: isLog ? "log" : "linear", gridcolor: tc.grid, tickfont: { color: tc.soft } },
+          yaxis: { title: yLabel, type: isLog ? "log" : "linear", gridcolor: tc.grid, tickfont: { color: tc.soft } },
+          margin: { l: 70, r: 24, t: 18, b: 48 },
+        }));
+
+        if (el && !el.__stClickBound) {
+          el.__stClickBound = true;
+          el.on("plotly_click", ev => {
+            const cd = ev.points && ev.points[0] && ev.points[0].customdata;
+            if (cd && cd[0]) openCharModal(cd[0]);
+          });
+        }
+      }
+
+      // --- TAB 2: TIMELINES ---
+      function renderTimelinesTab() {
+        renderActivityTimeline();
+        renderCardsTimeline();
+        renderSoloVsGroupTimeline();
+      }
+
+      function renderActivityTimeline() {
+        const tc = themeColors();
+        const gran = getSegVal("tlGranSeg");
+        const metric = document.getElementById("tlMetricSel").value;
+        const showCum = document.getElementById("tlCumToggle").checked;
+        const rows = aggregateTimeline(gran);
+        const dates = rows.map(r => r.date);
+
+        let traces = [];
+        let totals = [];
+
+        if (metric === "bytes" || metric === "chars" || metric === "msgs") {
+          const uKey = { bytes: "u_bytes", chars: "u_chars", msgs: "u_msgs" }[metric];
+          const bKey = { bytes: "b_bytes", chars: "b_chars", msgs: "b_msgs" }[metric];
+          const uArr = rows.map(r => r[uKey]);
+          const bArr = rows.map(r => r[bKey]);
+          totals = rows.map((r, i) => uArr[i] + bArr[i]);
+          traces.push(
+            { name: "User", type: "bar", x: dates, y: uArr, marker: { color: tc.user } },
+            { name: "Character / Bot", type: "bar", x: dates, y: bArr, marker: { color: tc.bot } }
+          );
+        } else if (metric === "chats_started") {
+          const sArr = rows.map(r => r.solo_started);
+          const gArr = rows.map(r => r.group_started);
+          totals = rows.map((r, i) => sArr[i] + gArr[i]);
+          traces.push(
+            { name: "Solo Chats Started", type: "bar", x: dates, y: sArr, marker: { color: tc.accent } },
+            { name: "Group Chats Started", type: "bar", x: dates, y: gArr, marker: { color: tc.group } }
+          );
+        } else {
+          totals = rows.map(r => r[metric]);
+          traces.push({ name: metric === "words" ? "Words" : "Swipes", type: "bar", x: dates, y: totals, marker: { color: tc.accent } });
+        }
+
+        if (showCum) {
+          let running = 0;
+          const cum = totals.map(v => (running += v));
+          traces.push({
+            name: "Cumulative Total",
+            type: "scatter",
+            mode: "lines",
+            x: dates,
+            y: cum,
+            yaxis: "y2",
+            line: { color: tc.group, width: 2.5 },
+          });
+        }
+
+        plotChart("chartActivityTimeline", traces, baseLayout({
+          barmode: "stack",
+          hovermode: "x unified",
+          margin: { l: 64, r: showCum ? 68 : 24, t: 32, b: 48 },
+          xaxis: { gridcolor: tc.grid, tickfont: { color: tc.soft }, rangeslider: { visible: true, thickness: 0.08 } },
+          yaxis: { title: document.getElementById("tlMetricSel").selectedOptions[0].text, gridcolor: tc.grid, tickfont: { color: tc.soft } },
+          yaxis2: showCum ? { title: "Cumulative", overlaying: "y", side: "right", showgrid: false, tickfont: { color: tc.group } } : undefined,
+        }));
+      }
+
+      function renderCardsTimeline() {
+        const tc = themeColors();
+        const gran = getSegVal("cardsGranSeg");
+        const rows = aggregateTimeline(gran);
+        const dates = rows.map(r => r.date);
+        const added = rows.map(r => r.cards_added);
+        let running = 0;
+        const cum = added.map(v => (running += v));
+
+        let peakIdx = 0;
+        for (let i = 1; i < added.length; i++) if (added[i] > added[peakIdx]) peakIdx = i;
+        if (rows.length) {
+          document.getElementById("cardsTimelineSub").textContent =
+            `Total tracked: ${fmtNum(running)} cards · Peak (${gran}): ${dates[peakIdx]} with ${fmtNum(added[peakIdx])} cards added`;
+        }
+
+        plotChart("chartCardsTimeline", [
+          { name: "Cards Added", type: "bar", x: dates, y: added, marker: { color: tc.pink } },
+          { name: "Cumulative Collection", type: "scatter", mode: "lines", x: dates, y: cum, yaxis: "y2", line: { color: tc.user, width: 2.5 } },
+        ], baseLayout({
+          hovermode: "x unified",
+          margin: { l: 58, r: 64, t: 32, b: 46 },
+          xaxis: { gridcolor: tc.grid, tickfont: { color: tc.soft } },
+          yaxis: { title: "New Cards", gridcolor: tc.grid, tickfont: { color: tc.soft } },
+          yaxis2: { title: "Total Cards", overlaying: "y", side: "right", showgrid: false, tickfont: { color: tc.user } },
+        }));
+      }
+
+      function renderSoloVsGroupTimeline() {
+        const tc = themeColors();
+        const metric = document.getElementById("soloGroupMetric").value;
+        const rows = aggregateTimeline("monthly");
+        const dates = rows.map(r => r.date);
+        const gKey = { bytes: "g_bytes", chars: "g_chars", msgs: "g_msgs" }[metric];
+        const uKey = { bytes: "u_bytes", chars: "u_chars", msgs: "u_msgs" }[metric];
+        const bKey = { bytes: "b_bytes", chars: "b_chars", msgs: "b_msgs" }[metric];
+
+        const groupVals = rows.map(r => r[gKey]);
+        const soloVals = rows.map(r => Math.max(0, r[uKey] + r[bKey] - r[gKey]));
+
+        plotChart("chartSoloVsGroup", [
+          { name: "Solo Chats", type: "bar", x: dates, y: soloVals, marker: { color: tc.accent } },
+          { name: "Group Chats", type: "bar", x: dates, y: groupVals, marker: { color: tc.group } },
+        ], baseLayout({
+          barmode: "stack",
+          hovermode: "x unified",
+          margin: { l: 64, r: 24, t: 28, b: 40 },
+        }));
+      }
+
+      // --- TAB 3: HEATMAPS ---
+      function renderHeatmapsTab() {
+        const years = DATA.meta.years || [];
+        const sel = document.getElementById("calYearSel");
+        if (!sel.options.length && years.length) {
+          sel.innerHTML = [...years].reverse().map(y => `<option value="${y}">${y}</option>`).join("");
+        }
+        renderCalendarHeatmap();
+        renderWeekdayHourHeatmap();
+      }
+
+      function renderCalendarHeatmap() {
+        const tc = themeColors();
+        const year = Number(document.getElementById("calYearSel").value) || (DATA.meta.years[DATA.meta.years.length - 1] || new Date().getFullYear());
+        const metric = document.getElementById("calMetricSel").value;
+
+        // Build lookup from daily timeline
+        const tl = DATA.timeline;
+        const dayVal = new Map();
+        for (let i = 0; i < tl.dates.length; i++) {
+          const d = tl.dates[i];
+          if (!d.startsWith(String(year) + "-")) continue;
+          let v = 0;
+          if (metric === "msgs") v = tl.u_msgs[i] + tl.b_msgs[i];
+          else if (metric === "chars") v = tl.u_chars[i] + tl.b_chars[i];
+          else if (metric === "bytes") v = tl.u_bytes[i] + tl.b_bytes[i];
+          else if (metric === "cards") v = tl.cards_added[i];
+          else if (metric === "chats") v = tl.solo_started[i] + tl.group_started[i];
+          dayVal.set(d, v);
+        }
+
+        // Build 7 x 53 calendar grid (Mon=0 .. Sun=6)
+        const z = Array.from({ length: 7 }, () => Array(53).fill(null));
+        const txt = Array.from({ length: 7 }, () => Array(53).fill(""));
+        const jan1 = new Date(year, 0, 1);
+        const startOffset = (jan1.getDay() + 6) % 7; // Mon=0
+        const monthTicks = [];
+        const monthLabels = [];
+        const seenMonths = new Set();
+        const monthNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+        for (let d = new Date(year, 0, 1); d.getFullYear() === year; d.setDate(d.getDate() + 1)) {
+          const dayOfYear = Math.floor((d - jan1) / 86400000);
+          const col = Math.floor((dayOfYear + startOffset) / 7);
+          const row = (d.getDay() + 6) % 7;
+          if (col >= 53) continue;
+          const iso = `${year}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          const val = dayVal.get(iso) || 0;
+          z[row][col] = val;
+          txt[row][col] = `${iso}: ${metric === "bytes" ? fmtBytes(val) : fmtNum(val)}`;
+          if (!seenMonths.has(d.getMonth())) {
+            seenMonths.add(d.getMonth());
+            monthTicks.push(col);
+            monthLabels.push(monthNames[d.getMonth()]);
+          }
+        }
+
+        plotChart("chartCalendarHeatmap", [{
+          type: "heatmap",
+          z: z,
+          text: txt,
+          hovertemplate: "%{text}<extra></extra>",
+          colorscale: tc.heatScale,
+          xgap: 3,
+          ygap: 3,
+          showscale: true,
+          colorbar: { thickness: 12, tickfont: { color: tc.soft } },
+        }], baseLayout({
+          height: 270,
+          margin: { l: 50, r: 20, t: 16, b: 36 },
+          xaxis: { tickvals: monthTicks, ticktext: monthLabels, showgrid: false, tickfont: { color: tc.soft } },
+          yaxis: {
+            tickvals: [0, 1, 2, 3, 4, 5, 6],
+            ticktext: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+            autorange: "reversed",
+            showgrid: false,
+            tickfont: { color: tc.soft },
+          },
+        }));
+      }
+
+      function renderWeekdayHourHeatmap() {
+        const tc = themeColors();
+        const who = getSegVal("whWhoSeg");
+        const metric = document.getElementById("whMetricSel").value;
+        const wh = DATA.weekday_hour; // 7 x 24 x [u_m, b_m, u_c, b_c, u_b, b_b]
+        const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+        const hours = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0") + ":00");
+
+        const idxPair = { msgs: [0, 1], chars: [2, 3], bytes: [4, 5] }[metric] || [0, 1];
+        const z = days.map((_, d) => hours.map((__, h) => {
+          const cell = wh[d][h];
+          if (who === "user") return cell[idxPair[0]];
+          if (who === "bot") return cell[idxPair[1]];
+          return cell[idxPair[0]] + cell[idxPair[1]];
+        }));
+
+        plotChart("chartWeekdayHour", [{
+          type: "heatmap",
+          x: hours,
+          y: days,
+          z,
+          colorscale: tc.heatScale,
+          xgap: 2,
+          ygap: 2,
+          hovertemplate: "<b>%{y} %{x}</b><br>%{z:,.0f}<extra></extra>",
+          colorbar: { thickness: 12, tickfont: { color: tc.soft } },
+        }], baseLayout({
+          height: 340,
+          margin: { l: 52, r: 20, t: 16, b: 44 },
+          xaxis: { showgrid: false, tickfont: { color: tc.soft } },
+          yaxis: { autorange: "reversed", showgrid: false, tickfont: { color: tc.soft } },
+        }));
+
+        // Hourly stacked bar
+        const hUser = hours.map((_, h) => days.reduce((s, __, d) => s + wh[d][h][idxPair[0]], 0));
+        const hBot = hours.map((_, h) => days.reduce((s, __, d) => s + wh[d][h][idxPair[1]], 0));
+        plotChart("chartHourlyBar", [
+          { name: "User", type: "bar", x: hours, y: hUser, marker: { color: tc.user } },
+          { name: "Character", type: "bar", x: hours, y: hBot, marker: { color: tc.bot } },
+        ], baseLayout({ barmode: "stack", margin: { l: 56, r: 16, t: 28, b: 44 } }));
+
+        // Weekday stacked bar
+        const dUser = days.map((_, d) => hours.reduce((s, __, h) => s + wh[d][h][idxPair[0]], 0));
+        const dBot = days.map((_, d) => hours.reduce((s, __, h) => s + wh[d][h][idxPair[1]], 0));
+        plotChart("chartWeekdayBar", [
+          { name: "User", type: "bar", x: days, y: dUser, marker: { color: tc.user } },
+          { name: "Character", type: "bar", x: days, y: dBot, marker: { color: tc.bot } },
+        ], baseLayout({ barmode: "stack", margin: { l: 56, r: 16, t: 28, b: 44 } }));
+      }
+
+      // --- TAB 4: CARDS & METADATA ---
+      function renderMetadataTab() {
+        const tc = themeColors();
+        const ov = DATA.overview;
+        const cm = DATA.cards_meta;
+
+        // Collection coverage donut
+        plotChart("chartCollectionCoverage", [{
+          type: "pie",
+          hole: 0.55,
+          labels: ["User Replied", "Opened Greeting Only", "Never Opened"],
+          values: [ov.user_chatted_cards, ov.greeting_only_cards, ov.never_opened_cards],
+          marker: { colors: [tc.user, tc.bot, "#475569"] },
+          textinfo: "label+percent",
+          insidetextfont: { color: "#ffffff", size: 12 },
+          outsidetextfont: { color: tc.text, size: 12 },
+          hovertemplate: "<b>%{label}</b><br>%{value:,.0f} cards (%{percent})<extra></extra>",
+        }], baseLayout({
+          showlegend: false,
+          margin: { l: 16, r: 16, t: 16, b: 16 },
+          annotations: [{ text: `<b>${fmtNum(ov.total_cards)}</b><br>Cards`, x: 0.5, y: 0.5, showarrow: false, font: { size: 14, color: tc.text } }],
+        }));
+
+        // Spec versions + Lorebook
+        const specs = Object.entries(cm.specs || {}).sort((a, b) => b[1] - a[1]);
+        plotChart("chartSpecsLore", [
+          {
+            name: "Cards",
+            type: "bar",
+            x: [...specs.map(s => "Spec " + s[0]), "Has Lorebook", "Favorites"],
+            y: [...specs.map(s => s[1]), ov.cards_with_lore, ov.favorites],
+            marker: { color: [tc.accent, tc.bot, tc.user, tc.group, tc.pink].slice(0, specs.length + 2) },
+            hovertemplate: "<b>%{x}</b><br>%{y:,.0f} cards<extra></extra>",
+          },
+        ], baseLayout({ showlegend: false, margin: { l: 52, r: 16, t: 16, b: 44 } }));
+
+        renderTopTags();
+        renderTopCreators();
+
+        // Definition fields breakdown
+        const fieldNames = {
+          description: "Description",
+          first_mes: "First Message",
+          alt_greetings: "Alt Greetings",
+          personality: "Personality",
+          scenario: "Scenario",
+          mes_example: "Examples",
+          creator_notes: "Creator Notes",
+          system_prompt: "System Prompt",
+          post_history: "Post-History",
+        };
+        const defEntries = Object.entries(cm.def_fields || {}).sort((a, b) => a[1] - b[1]);
+        plotChart("chartDefFields", [{
+          type: "bar",
+          orientation: "h",
+          y: defEntries.map(([k]) => fieldNames[k] || k),
+          x: defEntries.map(([, v]) => v),
+          marker: { color: tc.accent },
+          hovertemplate: "<b>%{y}</b><br>%{x:,.0f} chars<extra></extra>",
+        }], baseLayout({
+          showlegend: false,
+          margin: { l: 118, r: 20, t: 16, b: 40 },
+          xaxis: { title: "Total Text Characters Across All Cards", gridcolor: tc.grid, tickfont: { color: tc.soft } },
+        }));
+
+        renderCardSizeHist();
+
+        // Worlds table
+        const w = cm.worlds || { count: 0, total_entries: 0, total_bytes: 0, top_worlds: [] };
+        document.getElementById("worldsSubtitle").textContent =
+          `${fmtNum(w.count)} lorebook files · ${fmtNum(w.total_entries)} total entries · ${fmtBytes(w.total_bytes)} total on disk`;
+        document.getElementById("worldsTableBody").innerHTML = (w.top_worlds || []).map(row => `
+          <tr>
+            <td><strong>${escHtml(row.name)}</strong></td>
+            <td class="num">${fmtNum(row.entries)}</td>
+            <td class="num">${fmtNum(row.chars)}</td>
+            <td class="num">${fmtBytes(row.bytes)}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="4" style="color:var(--muted);text-align:center;">No standalone world info files found.</td></tr>`;
+      }
+
+      function renderTopTags() {
+        const tc = themeColors();
+        const sortBy = getSegVal("tagsSortSeg");
+        const tags = [...(DATA.cards_meta.top_tags || [])]
+          .sort((a, b) => b[sortBy] - a[sortBy])
+          .slice(0, 25)
+          .reverse();
+
+        const el = plotChart("chartTopTags", [{
+          type: "bar",
+          orientation: "h",
+          y: tags.map(t => t.tag),
+          x: tags.map(t => t[sortBy]),
+          customdata: tags.map(t => [t.tag, t.cards, t.msgs]),
+          marker: { color: sortBy === "cards" ? tc.accent : tc.user },
+          hovertemplate: "<b>%{y}</b><br>Cards: %{customdata[1]:,.0f} · Messages: %{customdata[2]:,.0f}<extra></extra>",
+        }], baseLayout({
+          showlegend: false,
+          margin: { l: 140, r: 20, t: 16, b: 40 },
+          xaxis: { title: sortBy === "cards" ? "Character Cards" : "Total Messages", gridcolor: tc.grid, tickfont: { color: tc.soft } },
+          yaxis: { automargin: true, tickfont: { color: tc.soft, size: 11.5 } },
+        }));
+        if (el && !el.__stClickBound) {
+          el.__stClickBound = true;
+          el.on("plotly_click", ev => {
+            const cd = ev.points && ev.points[0] && ev.points[0].customdata;
+            if (cd && cd[0]) jumpToExplorer({ tag: cd[0] });
+          });
+        }
+      }
+
+      function renderTopCreators() {
+        const tc = themeColors();
+        const sortBy = getSegVal("creatorsSortSeg");
+        const list = [...(DATA.cards_meta.top_creators || [])]
+          .sort((a, b) => b[sortBy] - a[sortBy])
+          .slice(0, 25)
+          .reverse();
+
+        const el = plotChart("chartTopCreators", [{
+          type: "bar",
+          orientation: "h",
+          y: list.map(c => c.creator),
+          x: list.map(c => c[sortBy]),
+          customdata: list.map(c => [c.creator, c.cards, c.msgs, fmtBytes(c.bytes)]),
+          marker: { color: tc.pink },
+          hovertemplate: "<b>%{y}</b><br>Cards: %{customdata[1]:,.0f} · Msgs: %{customdata[2]:,.0f} · Bytes: %{customdata[3]}<extra></extra>",
+        }], baseLayout({
+          showlegend: false,
+          margin: { l: 140, r: 20, t: 16, b: 40 },
+          xaxis: { title: sortBy === "cards" ? "Character Cards" : sortBy === "msgs" ? "Total Messages" : "Total Bytes", gridcolor: tc.grid, tickfont: { color: tc.soft } },
+          yaxis: { automargin: true, tickfont: { color: tc.soft, size: 11.5 } },
+        }));
+        if (el && !el.__stClickBound) {
+          el.__stClickBound = true;
+          el.on("plotly_click", ev => {
+            const cd = ev.points && ev.points[0] && ev.points[0].customdata;
+            if (cd && cd[0]) jumpToExplorer({ creator: cd[0] });
+          });
+        }
+      }
+
+      function renderCardSizeHist() {
+        const tc = themeColors();
+        const mode = getSegVal("cardSizeHistSeg");
+        const vals = mode === "png"
+          ? (DATA.cards_meta.png_sizes || []).map(b => +(b / (1024 * 1024)).toFixed(3))
+          : (DATA.cards_meta.def_chars_dist || []);
+        // Clip extreme 99th-percentile tail only for histogram bin readability? Keep all, use nbinsx=45
+        plotChart("chartCardSizeHist", [{
+          type: "histogram",
+          x: vals,
+          nbinsx: 45,
+          marker: { color: mode === "png" ? tc.user : tc.bot },
+          hovertemplate: (mode === "png" ? "%{x:.2f} MB" : "%{x:,.0f} chars") + "<br>Cards: %{y:,.0f}<extra></extra>",
+        }], baseLayout({
+          showlegend: false,
+          margin: { l: 56, r: 20, t: 16, b: 44 },
+          xaxis: { title: mode === "png" ? "PNG File Size (MB)" : "Card Definition Characters", gridcolor: tc.grid, tickfont: { color: tc.soft } },
+          yaxis: { title: "Cards", gridcolor: tc.grid, tickfont: { color: tc.soft } },
+        }));
+      }
+
+      // --- TAB 5: GROUPS & PERSONAS ---
+      function renderSocialTab() {
+        renderPersonasCharts();
+        renderGroupsCharts();
+
+        document.getElementById("personasTableBody").innerHTML = DATA.personas.map(p => {
+          const avg = p.msgs ? (p.chars / p.msgs).toFixed(1) : "0";
+          return `
+            <tr>
+              <td>
+                <div class="char-cell" style="min-width:160px;">
+                  ${personaAvatarHtml(p)}
+                  <div>
+                    <div class="char-name">${escHtml(p.name)}</div>
+                    <div class="char-sub">${p.desc_chars ? fmtNum(p.desc_chars) + " desc chars" : "No persona description"}</div>
+                  </div>
+                </div>
+              </td>
+              <td><span class="spec-pill">${p.defined ? "Defined" : "Chat History"}</span></td>
+              <td class="num">${fmtNum(p.msgs)}</td>
+              <td class="num">${fmtNum(p.chars)}</td>
+              <td class="num">${fmtBytes(p.bytes)}</td>
+              <td class="num">${fmtNum(p.words)}</td>
+              <td class="num">${avg}</td>
+              <td class="num">${fmtNum(p.unique_chars)}</td>
+              <td class="num" style="white-space:nowrap;">${p.first_date ? `${p.first_date} → ${p.last_date}` : "—"}</td>
+            </tr>
+          `;
+        }).join("") || `<tr><td colspan="9" style="text-align:center;color:var(--muted);">No personas found.</td></tr>`;
+
+        document.getElementById("groupsTableBody").innerHTML = DATA.groups.map(g => {
+          const speakers = (g.member_stats || []).slice(0, 4).map(m => `${m.name} (${fmtNum(m.msgs)})`).join(", ");
+          return `
+            <tr>
+              <td><strong>${escHtml(g.name)}</strong></td>
+              <td class="num">${fmtNum(g.chats)}</td>
+              <td class="num">${fmtNum(g.msgs)}</td>
+              <td class="num">${fmtNum(g.chars)}</td>
+              <td class="num">${fmtBytes(g.bytes)}</td>
+              <td class="num">${fmtBytes(g.disk_bytes)}</td>
+              <td style="font-size:11.5px;color:var(--text-soft);">${escHtml(speakers || "—")}</td>
+              <td class="num" style="white-space:nowrap;">${escHtml(g.last_chat || "—")}</td>
+            </tr>
+          `;
+        }).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">No group chats found.</td></tr>`;
+      }
+
+      function renderPersonasCharts() {
+        const tc = themeColors();
+        const metric = document.getElementById("personaMetricSel").value;
+        const list = [...DATA.personas].filter(p => p[metric] > 0).sort((a, b) => a[metric] - b[metric]);
+
+        plotChart("chartPersonas", [{
+          type: "bar",
+          orientation: "h",
+          y: list.map(p => p.name),
+          x: list.map(p => p[metric]),
+          marker: { color: tc.user },
+          hovertemplate: "<b>%{y}</b><br>%{x:,.0f}<extra></extra>",
+        }], baseLayout({
+          showlegend: false,
+          margin: { l: 130, r: 20, t: 16, b: 42 },
+          xaxis: { title: document.getElementById("personaMetricSel").selectedOptions[0].text, gridcolor: tc.grid, tickfont: { color: tc.soft } },
+          yaxis: { automargin: true, tickfont: { color: tc.soft } },
+        }));
+
+        // Monthly stacked bar for top 8 active personas
+        const topP = DATA.personas.filter(p => p.msgs > 0).slice(0, 8);
+        const monthsSet = new Set();
+        topP.forEach(p => Object.keys(p.monthly || {}).forEach(m => monthsSet.add(m)));
+        const months = Array.from(monthsSet).sort();
+        const palette = [tc.accent, tc.user, tc.pink, tc.group, "#facc15", "#f472b6", "#60a5fa", "#cbd5e1"];
+
+        const traces = topP.map((p, i) => ({
+          name: p.name,
+          type: "bar",
+          x: months,
+          y: months.map(m => (p.monthly && p.monthly[m]) ? p.monthly[m][0] : 0),
+          marker: { color: palette[i % palette.length] },
+        }));
+
+        plotChart("chartPersonaTimeline", traces, baseLayout({
+          barmode: "stack",
+          hovermode: "x unified",
+          margin: { l: 54, r: 16, t: 32, b: 42 },
+          yaxis: { title: "User Messages", gridcolor: tc.grid, tickfont: { color: tc.soft } },
+        }));
+      }
+
+      function renderGroupsCharts() {
+        const tc = themeColors();
+        const metric = document.getElementById("groupMetricSel").value;
+        const list = [...DATA.groups].filter(g => g[metric] > 0).sort((a, b) => a[metric] - b[metric]).slice(-20);
+
+        plotChart("chartGroups", [{
+          type: "bar",
+          orientation: "h",
+          y: list.map(g => g.name.length > 32 ? g.name.slice(0, 31) + "…" : g.name),
+          x: list.map(g => g[metric]),
+          marker: { color: tc.group },
+          hovertemplate: "<b>%{y}</b><br>%{x:,.0f}<extra></extra>",
+        }], baseLayout({
+          showlegend: false,
+          height: Math.max(320, list.length * 24 + 70),
+          margin: { l: 190, r: 20, t: 16, b: 42 },
+          xaxis: { title: document.getElementById("groupMetricSel").selectedOptions[0].text, gridcolor: tc.grid, tickfont: { color: tc.soft } },
+          yaxis: { automargin: true, tickfont: { color: tc.soft } },
+        }));
+      }
+
+      // --- TAB 6: CHARACTER EXPLORER ---
+      function populateExplorerDropdowns() {
+        const tagSel = document.getElementById("expTag");
+        const creatorSel = document.getElementById("expCreator");
+        tagSel.innerHTML = `<option value="">All Tags</option>` +
+          (DATA.cards_meta.top_tags || []).map(t => `<option value="${escHtml(t.tag)}">${escHtml(t.tag)} (${t.cards})</option>`).join("");
+        creatorSel.innerHTML = `<option value="">All Creators</option>` +
+          (DATA.cards_meta.top_creators || []).map(c => `<option value="${escHtml(c.creator)}">${escHtml(c.creator)} (${c.cards})</option>`).join("");
+      }
+
+      function applyExplorerFilters() {
+        const q = EXP.search.trim().toLowerCase();
+        const st = EXP.status;
+        const tag = EXP.tag.toLowerCase();
+        const cr = EXP.creator.toLowerCase();
+
+        EXP.filtered = DATA.characters.filter(c => {
+          if (st === "user_replied" && !(c.mu > 0)) return false;
+          if (st === "has_msgs" && !(c.mt > 0)) return false;
+          if (st === "greeting_only" && !(c.hc && c.mt > 0 && c.mu === 0)) return false;
+          if (st === "never_opened" && !(c.hc && c.mt === 0)) return false;
+          if (st === "fav" && !c.fav) return false;
+          if (st === "lore" && !(c.le > 0)) return false;
+          if (st === "archived" && c.hc) return false;
+
+          if (tag && !c.tg.some(t => t.toLowerCase() === tag)) return false;
+          if (cr && (c.cr || "").toLowerCase() !== cr) return false;
+
+          if (q) {
+            const hay = `${c.n} ${c.cr} ${c.f} ${c.tg.join(" ")}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const k = EXP.sortKey;
+        const dir = EXP.sortDir;
+        EXP.filtered.sort((a, b) => {
+          const va = a[k], vb = b[k];
+          if (typeof va === "string" || typeof vb === "string") {
+            return String(va || "").localeCompare(String(vb || "")) * dir;
+          }
+          return ((va || 0) - (vb || 0)) * dir;
+        });
+
+        EXP.page = 1;
+        renderExplorerTable();
+      }
+
+      function renderExplorerTable() {
+        const total = EXP.filtered.length;
+        const pages = Math.max(1, Math.ceil(total / EXP.pageSize));
+        if (EXP.page > pages) EXP.page = pages;
+        const start = (EXP.page - 1) * EXP.pageSize;
+        const slice = EXP.filtered.slice(start, start + EXP.pageSize);
+
+        document.getElementById("explorerCount").textContent = `${fmtNum(total)} characters`;
+        document.getElementById("expPageInfo").textContent = total
+          ? `Showing ${fmtNum(start + 1)}–${fmtNum(start + slice.length)} of ${fmtNum(total)} (Page ${EXP.page} / ${pages})`
+          : "No matching characters";
+        document.getElementById("expPrev").disabled = EXP.page <= 1;
+        document.getElementById("expNext").disabled = EXP.page >= pages;
+
+        // Sort indicator arrows
+        document.querySelectorAll("#tab-explorer thead th.sortable").forEach(th => {
+          const base = th.dataset.baseLabel || th.textContent.replace(/[▲▼]\s*$/, "").trim();
+          th.dataset.baseLabel = base;
+          th.textContent = th.dataset.sort === EXP.sortKey ? `${base} ${EXP.sortDir === -1 ? "▼" : "▲"}` : base;
+        });
+
+        document.getElementById("explorerTableBody").innerHTML = slice.map(c => {
+          const star = c.fav ? `<span class="fav-star">★</span>` : "";
+          const archived = !c.hc ? `<span class="spec-pill" style="background:rgba(244,63,94,0.16);color:var(--danger);margin-left:4px;">Archived</span>` : "";
+          const subParts = [];
+          if (c.cr) subParts.push(`by ${c.cr}`);
+          if (c.tg.length) subParts.push(c.tg.slice(0, 3).join(", "));
+          return `
+            <tr class="clickable" data-key="${escHtml(c.k)}">
+              <td>
+                <div class="char-cell">
+                  ${avatarHtml(c, false)}
+                  <div>
+                    <div class="char-name">${star}${escHtml(c.n)}${archived}</div>
+                    <div class="char-sub">${escHtml(subParts.join(" · ") || c.f || "No metadata")}</div>
+                  </div>
+                </div>
+              </td>
+              <td class="num">${fmtNum(c.ch)}</td>
+              <td class="num">${fmtNum(c.mt)} <span style="color:var(--muted);font-size:11px;">(${fmtNum(c.mu)}/${fmtNum(c.mb)})</span></td>
+              <td class="num">${fmtNum(c.ct)}</td>
+              <td class="num">${fmtBytes(c.bt)}</td>
+              <td class="num">${fmtBytes(c.dk)}</td>
+              <td class="num">${fmtNum(c.sw)}</td>
+              <td class="num">${fmtNum(c.dc)}</td>
+              <td class="num">${c.pb ? fmtBytes(c.pb) : "—"}</td>
+              <td class="num" style="white-space:nowrap;">${escHtml(c.ad || "—")}</td>
+              <td class="num" style="white-space:nowrap;">${escHtml(c.lc || "—")}</td>
+            </tr>
+          `;
+        }).join("") || `<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px;">No characters match your current filter.</td></tr>`;
+      }
+
+      function jumpToExplorer(opts) {
+        EXP.search = opts.search || "";
+        EXP.status = opts.status || "all";
+        EXP.tag = opts.tag || "";
+        EXP.creator = opts.creator || "";
+        document.getElementById("expSearch").value = EXP.search;
+        document.getElementById("expStatus").value = EXP.status;
+        // Ensure option exists in dropdown even if tag/creator wasn't in top list
+        if (EXP.tag) {
+          const sel = document.getElementById("expTag");
+          if (![...sel.options].some(o => o.value === EXP.tag)) {
+            sel.insertAdjacentHTML("beforeend", `<option value="${escHtml(EXP.tag)}">${escHtml(EXP.tag)}</option>`);
+          }
+          sel.value = EXP.tag;
+        } else {
+          document.getElementById("expTag").value = "";
+        }
+        if (EXP.creator) {
+          const sel = document.getElementById("expCreator");
+          if (![...sel.options].some(o => o.value === EXP.creator)) {
+            sel.insertAdjacentHTML("beforeend", `<option value="${escHtml(EXP.creator)}">${escHtml(EXP.creator)}</option>`);
+          }
+          sel.value = EXP.creator;
+        } else {
+          document.getElementById("expCreator").value = "";
+        }
+        switchTab("explorer");
+        applyExplorerFilters();
+      }
+
+      // --- CHARACTER DRILL-DOWN MODAL ---
+      function openCharModal(charKey) {
+        const c = CHAR_MAP.get(charKey);
+        if (!c) return;
+        const tc = themeColors();
+
+        document.getElementById("modalAvatarWrap").innerHTML = avatarHtml(c, true);
+        document.getElementById("modalTitle").innerHTML = `${c.fav ? '<span class="fav-star">★</span>' : ""}${escHtml(c.n)}`;
+
+        const metaBits = [];
+        if (c.cr) metaBits.push(`Creator: ${c.cr}`);
+        metaBits.push(c.hc ? `Spec ${c.sp}` : "Archived (Card PNG Deleted)");
+        if (c.le > 0) metaBits.push(`Lorebook: ${c.le} entries`);
+        if (c.ag > 0) metaBits.push(`${c.ag} alt greetings`);
+        if (c.f) metaBits.push(c.f);
+        document.getElementById("modalSubtitle").textContent = metaBits.join("  ·  ");
+
+        document.getElementById("modalTags").innerHTML = c.tg.map(t =>
+          `<span class="tag-pill" data-tag="${escHtml(t)}">${escHtml(t)}</span>`
+        ).join("");
+
+        const stats = [
+          { k: "Chats", v: fmtNum(c.ch), s: `Disk: ${fmtBytes(c.dk)}` },
+          { k: "Messages", v: fmtNum(c.mt), s: `User ${fmtNum(c.mu)} · Bot ${fmtNum(c.mb)}` },
+          { k: "Text Chars", v: fmtCompact(c.ct), s: `U ${fmtCompact(c.cu)} · B ${fmtCompact(c.cb)}` },
+          { k: "Bytes (UTF-8)", v: fmtBytes(c.bt), s: `U ${fmtBytes(c.bu)} · B ${fmtBytes(c.bb)}` },
+          { k: "Words & Swipes", v: fmtCompact(c.wt), s: `${fmtNum(c.sw)} swipes / regens` },
+          { k: "Card Size", v: c.pb ? fmtBytes(c.pb) : "—", s: `${fmtNum(c.dc)} def chars` },
+          { k: "Date Added", v: c.ad || "—", s: `First chat: ${c.fc || "—"}` },
+          { k: "Last Chatted", v: c.lc || "—", s: `Avg Bot: ${c.mb ? Math.round(c.cb / c.mb) : 0} chars` },
+        ];
+        document.getElementById("modalStats").innerHTML = stats.map(st => `
+          <div class="mini-stat">
+            <div class="k">${escHtml(st.k)}</div>
+            <div class="v">${escHtml(st.v)}</div>
+            <div class="s">${escHtml(st.s)}</div>
+          </div>
+        `).join("");
+
+        const uPct = c.ct ? (c.cu / c.ct) * 100 : 0;
+        const bPct = c.ct ? (c.cb / c.ct) * 100 : 0;
+        document.getElementById("modalSplitUser").textContent = `User: ${fmtNum(c.cu)} chars (${uPct.toFixed(1)}%)`;
+        document.getElementById("modalSplitBot").textContent = `Character: ${fmtNum(c.cb)} chars (${bPct.toFixed(1)}%)`;
+        document.getElementById("modalSplitUserBar").style.width = `${uPct}%`;
+        document.getElementById("modalSplitBotBar").style.width = `${bPct}%`;
+
+        // Sessions table
+        const sessions = c.ss || [];
+        document.getElementById("modalSessCount").textContent = fmtNum(sessions.length);
+        document.getElementById("modalSessionsBody").innerHTML = sessions.map(s => `
+          <tr>
+            <td style="font-family:var(--mono);font-size:11.5px;">${escHtml(s.file)}</td>
+            <td>${escHtml(s.persona || "—")}</td>
+            <td class="num">${escHtml(s.date || "—")}</td>
+            <td class="num">${escHtml(s.last || "—")}</td>
+            <td class="num">${fmtNum(s.msgs)} <span style="color:var(--muted);">(${s.u_msgs}/${s.b_msgs})</span></td>
+            <td class="num">${fmtNum(s.chars)}</td>
+            <td class="num">${fmtBytes(s.bytes)}</td>
+            <td class="num">${fmtBytes(s.disk)}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">No chat sessions recorded.</td></tr>`;
+
+        document.getElementById("charModalBackdrop").classList.add("open");
+
+        // Render modal Plotly charts after modal is visible
+        const moEntries = Object.entries(c.mo || {});
+        if (moEntries.length) {
+          plotChart("modalTimelineChart", [
+            { name: "User Chars", type: "bar", x: moEntries.map(([m]) => m), y: moEntries.map(([, v]) => v[3]), marker: { color: tc.user } },
+            { name: "Bot Chars", type: "bar", x: moEntries.map(([m]) => m), y: moEntries.map(([, v]) => v[4]), marker: { color: tc.bot } },
+          ], baseLayout({ barmode: "stack", height: 240, margin: { l: 48, r: 12, t: 26, b: 36 } }));
+        } else {
+          document.getElementById("modalTimelineChart").innerHTML = `<div style="display:grid;place-items:center;height:100%;color:var(--muted);font-size:12.5px;">No dated chat history</div>`;
+        }
+
+        const dfEntries = Object.entries(c.dfd || {}).sort((a, b) => a[1] - b[1]);
+        if (dfEntries.length) {
+          plotChart("modalDefChart", [{
+            type: "bar",
+            orientation: "h",
+            y: dfEntries.map(([k]) => k),
+            x: dfEntries.map(([, v]) => v),
+            marker: { color: tc.accent },
+            hovertemplate: "<b>%{y}</b>: %{x:,.0f} chars<extra></extra>",
+          }], baseLayout({ showlegend: false, height: 240, margin: { l: 100, r: 16, t: 10, b: 32 } }));
+        } else {
+          document.getElementById("modalDefChart").innerHTML = `<div style="display:grid;place-items:center;height:100%;color:var(--muted);font-size:12.5px;">No embedded card metadata</div>`;
+        }
+      }
+
+      function closeCharModal() {
+        document.getElementById("charModalBackdrop").classList.remove("open");
+      }
+
+      // --- Tab Switching ---
+      function renderTab(tabId) {
+        if (!DATA) return;
+        if (tabId === "overview") renderOverviewCharts();
+        else if (tabId === "timelines") renderTimelinesTab();
+        else if (tabId === "heatmaps") renderHeatmapsTab();
+        else if (tabId === "metadata") renderMetadataTab();
+        else if (tabId === "social") renderSocialTab();
+        else if (tabId === "explorer") {
+          if (!RENDERED_TABS.has("explorer")) {
+            populateExplorerDropdowns();
+            applyExplorerFilters();
+          }
+        }
+        RENDERED_TABS.add(tabId);
+      }
+
+      function switchTab(tabId) {
+        ACTIVE_TAB = tabId;
+        document.querySelectorAll(".nav-tab").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.tab === tabId);
+        });
+        document.querySelectorAll(".tab-pane").forEach(pane => {
+          pane.classList.toggle("active", pane.id === `tab-${tabId}`);
+        });
+        renderTab(tabId);
+        // Trigger Plotly resize in case container dimensions updated
+        if (typeof Plotly !== "undefined") {
+          document.querySelectorAll(`#tab-${tabId} .js-plotly-plot`).forEach(el => {
+            try { Plotly.Plots.resize(el); } catch (_) {}
+          });
+        }
+      }
+
+      // --- Data Hydration ---
+      function hydrate(payload) {
+        DATA = payload;
+        CHAR_MAP = new Map(DATA.characters.map(c => [c.k, c]));
+        RENDERED_TABS.clear();
+        renderHeaderAndKpis();
+        populateExplorerDropdowns();
+        applyExplorerFilters();
+        renderTab(ACTIVE_TAB);
+      }
+
+      // --- Event Wiring ---
+      function bindSeg(segId, cb) {
+        const wrap = document.getElementById(segId);
+        if (!wrap) return;
+        wrap.addEventListener("click", e => {
+          const btn = e.target.closest("button");
+          if (!btn || btn.classList.contains("active")) return;
+          wrap.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          cb();
+        });
+      }
+
+      function wireEvents() {
+        // Tabs
+        document.getElementById("navTabs").addEventListener("click", e => {
+          const btn = e.target.closest(".nav-tab");
+          if (btn) switchTab(btn.dataset.tab);
+        });
+
+        // Theme toggle
+        document.getElementById("btnTheme").addEventListener("click", () => {
+          const cur = document.documentElement.getAttribute("data-theme");
+          const next = cur === "dark" ? "light" : "dark";
+          document.documentElement.setAttribute("data-theme", next);
+          document.getElementById("btnTheme").textContent = next === "dark" ? "☀ Light" : "☾ Dark";
+          RENDERED_TABS.clear();
+          renderTab(ACTIVE_TAB);
+        });
+
+        // Export JSON
+        document.getElementById("btnExportJson").addEventListener("click", () => {
+          if (!DATA) return;
+          const blob = new Blob([JSON.stringify(DATA, null, 2)], { type: "application/json" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "sillytavern_analytics.json";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        });
+
+        // Live Export Static HTML
+        document.getElementById("btnExportHtml").addEventListener("click", () => {
+          window.location.href = "/api/export";
+        });
+
+        // Live Refresh
+        document.getElementById("btnRefresh").addEventListener("click", async () => {
+          const btn = document.getElementById("btnRefresh");
+          const overlay = document.getElementById("loadingOverlay");
+          btn.disabled = true;
+          document.getElementById("loadingText").textContent = "Rescanning SillyTavern directory...";
+          overlay.classList.add("active");
+          try {
+            const res = await fetch("/api/refresh", { method: "POST" });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const fresh = await res.json();
+            hydrate(fresh);
+          } catch (err) {
+            alert("Failed to refresh data: " + err.message);
+          } finally {
+            btn.disabled = false;
+            overlay.classList.remove("active");
+          }
+        });
+
+        // Overview controls
+        bindSeg("uvcModeSeg", renderUserVsChar);
+        document.getElementById("uvcDonutMetric").addEventListener("change", renderUserVsCharDonut);
+        document.getElementById("topCharMetric").addEventListener("change", renderTopChars);
+        document.getElementById("topCharN").addEventListener("change", renderTopChars);
+        document.getElementById("topCharUserReplied").addEventListener("change", renderTopChars);
+        bindSeg("scatterMetricSeg", renderEngagementScatter);
+        document.getElementById("scatterLog").addEventListener("change", renderEngagementScatter);
+
+        // Timeline controls
+        bindSeg("tlGranSeg", renderActivityTimeline);
+        document.getElementById("tlMetricSel").addEventListener("change", renderActivityTimeline);
+        document.getElementById("tlCumToggle").addEventListener("change", renderActivityTimeline);
+        bindSeg("cardsGranSeg", renderCardsTimeline);
+        document.getElementById("soloGroupMetric").addEventListener("change", renderSoloVsGroupTimeline);
+
+        // Heatmap controls
+        document.getElementById("calYearSel").addEventListener("change", renderCalendarHeatmap);
+        document.getElementById("calMetricSel").addEventListener("change", renderCalendarHeatmap);
+        bindSeg("whWhoSeg", renderWeekdayHourHeatmap);
+        document.getElementById("whMetricSel").addEventListener("change", renderWeekdayHourHeatmap);
+
+        // Metadata controls
+        bindSeg("tagsSortSeg", renderTopTags);
+        bindSeg("creatorsSortSeg", renderTopCreators);
+        bindSeg("cardSizeHistSeg", renderCardSizeHist);
+
+        // Social controls
+        document.getElementById("personaMetricSel").addEventListener("change", renderPersonasCharts);
+        document.getElementById("groupMetricSel").addEventListener("change", renderGroupsCharts);
+
+        // Explorer controls
+        let searchTimer = null;
+        document.getElementById("expSearch").addEventListener("input", e => {
+          clearTimeout(searchTimer);
+          searchTimer = setTimeout(() => { EXP.search = e.target.value; applyExplorerFilters(); }, 150);
+        });
+        document.getElementById("expStatus").addEventListener("change", e => { EXP.status = e.target.value; applyExplorerFilters(); });
+        document.getElementById("expTag").addEventListener("change", e => { EXP.tag = e.target.value; applyExplorerFilters(); });
+        document.getElementById("expCreator").addEventListener("change", e => { EXP.creator = e.target.value; applyExplorerFilters(); });
+        document.getElementById("expReset").addEventListener("click", () => jumpToExplorer({}));
+        document.getElementById("expPageSize").addEventListener("change", e => { EXP.pageSize = Number(e.target.value) || 50; EXP.page = 1; renderExplorerTable(); });
+        document.getElementById("expPrev").addEventListener("click", () => { if (EXP.page > 1) { EXP.page--; renderExplorerTable(); } });
+        document.getElementById("expNext").addEventListener("click", () => { EXP.page++; renderExplorerTable(); });
+
+        document.querySelectorAll("#tab-explorer thead th.sortable").forEach(th => {
+          th.addEventListener("click", () => {
+            const key = th.dataset.sort;
+            if (EXP.sortKey === key) EXP.sortDir *= -1;
+            else { EXP.sortKey = key; EXP.sortDir = key === "n" ? 1 : -1; }
+            applyExplorerFilters();
+          });
+        });
+
+        document.getElementById("explorerTableBody").addEventListener("click", e => {
+          const row = e.target.closest("tr[data-key]");
+          if (row) openCharModal(row.dataset.key);
+        });
+
+        // Modal controls
+        document.getElementById("modalClose").addEventListener("click", closeCharModal);
+        document.getElementById("charModalBackdrop").addEventListener("click", e => {
+          if (e.target.id === "charModalBackdrop") closeCharModal();
+        });
+        document.getElementById("modalTags").addEventListener("click", e => {
+          const pill = e.target.closest(".tag-pill[data-tag]");
+          if (pill) {
+            closeCharModal();
+            jumpToExplorer({ tag: pill.dataset.tag });
+          }
+        });
+        document.addEventListener("keydown", e => {
+          if (e.key === "Escape") closeCharModal();
+        });
+      }
+
+      // --- Bootstrap ---
+      async function init() {
+        wireEvents();
+        if (window.__ST_DATA__) {
+          hydrate(window.__ST_DATA__);
+          return;
+        }
+        if (MODE === "live") {
+          const overlay = document.getElementById("loadingOverlay");
+          overlay.classList.add("active");
+          try {
+            const res = await fetch("/api/data");
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            hydrate(data);
+          } catch (err) {
+            document.getElementById("loadingText").textContent = "Error loading data: " + err.message;
+            return;
+          }
+          overlay.classList.remove("active");
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", init);
+    })();
+  </script>
+</body>
+</html>
